@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cortex · Diagnóstico de risco de churn</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif}
+:root{
+  --c-primary:#741E91;--c-primary-light:#f3e8f7;--c-primary-mid:#a855c8;
+  --c-dark:#241330;--c-green:#71BDA3;--c-green-light:#e8f6f2;
+  --c-orange:#FEA931;--c-orange-light:#fff4e0;
+  --c-magenta:#801245;--c-magenta-light:#f7e8ed;
+  --c-gray:#DDD5DF;--c-bg:#f8f6f9;--c-white:#FFFFFF;
+  --c-text:#241330;--c-text-mid:#5a4a62;--c-text-light:#9a8fa0;
+  --r-md:8px;--r-lg:12px;
+}
+html,body{height:100%;margin:0}
+body{background:var(--c-bg);display:flex;flex-direction:column}
+.screen{display:flex;height:100vh;background:var(--c-bg);overflow:hidden}
+
+/* SIDEBAR */
+.sidebar{width:220px;min-width:220px;background:var(--c-dark);display:flex;flex-direction:column;height:100vh}
+.sidebar-logo{padding:24px 20px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
+.logo-txt{font-size:24px;font-weight:700;color:#fff;letter-spacing:-.5px}
+.logo-sub{font-size:10px;color:rgba(255,255,255,.35);margin-top:4px;letter-spacing:.02em}
+.nav{padding:14px 10px;flex:1;overflow-y:auto}
+.nav-sec{font-size:10px;font-weight:600;color:rgba(255,255,255,.3);text-transform:uppercase;letter-spacing:.07em;padding:0 8px;margin:16px 0 4px}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 8px;border-radius:var(--r-md);font-size:13px;color:rgba(255,255,255,.5);cursor:pointer;margin-bottom:2px;transition:all .15s;text-decoration:none}
+.nav-item:hover{background:rgba(255,255,255,.06);color:rgba(255,255,255,.8)}
+.nav-item.active{background:rgba(116,30,145,.4);color:#fff;font-weight:500}
+.nav-icon{width:14px;height:14px;border-radius:3px;background:rgba(255,255,255,.15);flex-shrink:0}
+.nav-item.active .nav-icon{background:var(--c-primary-mid)}
+.sidebar-footer{padding:16px 10px;border-top:1px solid rgba(255,255,255,.08)}
+.avatar-row{display:flex;align-items:center;gap:8px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--c-primary);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff}
+.avatar-name{font-size:13px;font-weight:500;color:#fff}
+.avatar-role{font-size:11px;color:rgba(255,255,255,.4)}
+
+/* MAIN */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;height:100vh;overflow:hidden}
+.topbar{background:var(--c-white);border-bottom:1px solid var(--c-gray);padding:14px 24px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+.topbar-title{font-size:15px;font-weight:600;color:var(--c-text);flex:1}
+.topbar-badge{padding:3px 10px;border-radius:99px;font-size:11px;background:var(--c-primary-light);color:var(--c-primary);font-weight:600}
+.topbar-btn{padding:6px 14px;border-radius:var(--r-md);border:1px solid var(--c-gray);font-size:12px;cursor:pointer;background:var(--c-white);color:var(--c-text-mid);transition:background .15s}
+.topbar-btn:hover{background:var(--c-bg)}
+
+/* CONTENT */
+.content{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);flex:1;overflow:hidden}
+.form-col{padding:24px;border-right:1px solid var(--c-gray);overflow-y:auto}
+.result-col{padding:24px;background:var(--c-bg);overflow-y:auto}
+.col-title{font-size:11px;font-weight:600;color:var(--c-text-light);text-transform:uppercase;letter-spacing:.07em;margin-bottom:16px}
+
+/* MRR */
+.mrr-row{display:flex;gap:8px;margin-bottom:16px}
+.mrr-btn{flex:1;padding:11px 8px;border-radius:var(--r-md);border:1px solid var(--c-gray);cursor:pointer;background:var(--c-white);text-align:center;transition:all .15s}
+.mrr-btn:hover{border-color:var(--c-primary-mid)}
+.mrr-btn.on{background:var(--c-primary-light);border-color:var(--c-primary);border-width:2px}
+.mrr-label{font-size:13px;font-weight:600;color:var(--c-text-mid);display:block}
+.mrr-btn.on .mrr-label{color:var(--c-primary)}
+.mrr-range{font-size:11px;color:var(--c-text-light);display:block;margin-top:3px}
+.mrr-btn.on .mrr-range{color:var(--c-primary-mid)}
+
+/* CARDS */
+.card{background:var(--c-white);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:16px;margin-bottom:12px}
+.clabel{font-size:10px;font-weight:600;color:var(--c-text-light);text-transform:uppercase;letter-spacing:.07em;margin-bottom:14px}
+.frow{display:flex;gap:12px;margin-bottom:12px}
+.fg{flex:1}
+.fg label{font-size:12px;color:var(--c-text-mid);display:block;margin-bottom:5px;font-weight:500}
+.fg input,.fg select{width:100%;padding:8px 10px;border-radius:var(--r-md);border:1px solid var(--c-gray);font-size:13px;background:var(--c-white);color:var(--c-text);outline:none;transition:border .15s}
+.fg input:focus,.fg select:focus{border-color:var(--c-primary)}
+.fg .hint{font-size:10px;color:var(--c-text-light);margin-top:3px}
+
+/* QUESTIONS */
+.qblock{margin-bottom:16px}
+.ql{font-size:13px;color:var(--c-text);margin-bottom:7px;line-height:1.45;font-weight:500}
+.qh{font-size:11px;color:var(--c-text-light);margin-bottom:7px}
+.opts{display:flex;gap:6px}
+.opt{flex:1;padding:7px 6px;border-radius:var(--r-md);border:1px solid var(--c-gray);font-size:12px;cursor:pointer;text-align:center;background:var(--c-white);color:var(--c-text-mid);transition:all .15s;user-select:none}
+.opt:hover{border-color:var(--c-primary-mid);color:var(--c-text)}
+.opt.s-pos{background:var(--c-green-light);color:#2d7a62;border-color:var(--c-green)}
+.opt.s-neu{background:var(--c-orange-light);color:#8a5a00;border-color:var(--c-orange)}
+.opt.s-neg{background:var(--c-magenta-light);color:var(--c-magenta);border-color:var(--c-magenta)}
+
+/* CONTEXT */
+.ctx-card{background:var(--c-white);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:16px;margin-bottom:12px}
+.ctx-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.ctx-title{font-size:10px;font-weight:600;color:var(--c-text-light);text-transform:uppercase;letter-spacing:.07em}
+.ctx-badge{font-size:10px;color:var(--c-text-light);background:var(--c-bg);padding:2px 9px;border-radius:99px;border:1px solid var(--c-gray)}
+.ctx-desc{font-size:12px;color:var(--c-text-mid);margin-bottom:11px;line-height:1.55}
+.ctx-ta{width:100%;padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--c-gray);font-size:13px;background:var(--c-white);color:var(--c-text);resize:vertical;min-height:96px;line-height:1.55;font-family:inherit;transition:border .15s}
+.ctx-ta:focus{outline:none;border-color:var(--c-primary)}
+.ctx-ta::placeholder{color:var(--c-text-light)}
+.ctx-counter{font-size:11px;color:var(--c-text-light);text-align:right;margin-top:5px}
+.ctx-ind{display:none;align-items:center;gap:5px;font-size:11px;color:#2d7a62;background:var(--c-green-light);padding:3px 10px;border-radius:99px;margin-top:7px;width:fit-content}
+.ctx-dot{width:5px;height:5px;border-radius:50%;background:var(--c-green);flex-shrink:0}
+
+/* SUBMIT */
+.go{width:100%;padding:13px;border-radius:var(--r-md);border:none;background:var(--c-primary);color:#fff;font-size:14px;font-weight:600;cursor:pointer;margin-top:4px;transition:background .15s;letter-spacing:.2px}
+.go:hover{background:#5a1670}
+.go:active{background:#3d0f4d}
+
+/* RESULT */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:420px;gap:12px}
+.empty-icon{width:44px;height:44px;border-radius:50%;background:var(--c-gray)}
+.empty-txt{font-size:13px;color:var(--c-text-light);text-align:center;line-height:1.6}
+.rcard{background:var(--c-white);border:1px solid var(--c-gray);border-radius:var(--r-lg);padding:18px;margin-bottom:12px}
+.rheader{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:14px}
+.rscore{font-size:46px;font-weight:700;color:var(--c-text);line-height:1}
+.rscorelab{font-size:11px;color:var(--c-text-light);margin-top:4px}
+.rbadge{padding:5px 14px;border-radius:99px;font-size:12px;font-weight:600;margin-top:6px}
+.b-ok{background:var(--c-green-light);color:#2d7a62}
+.b-at{background:var(--c-orange-light);color:#8a5a00}
+.b-ch{background:var(--c-magenta-light);color:var(--c-magenta)}
+.prog{height:6px;background:var(--c-gray);border-radius:99px;overflow:hidden;margin-bottom:6px}
+.prog-f{height:100%;border-radius:99px;transition:width .5s}
+
+.priority-card{border-radius:var(--r-md);padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;gap:12px}
+.p-critico{background:var(--c-magenta-light);border:1px solid var(--c-magenta)}
+.p-elevado{background:var(--c-orange-light);border:1px solid var(--c-orange)}
+.p-moderado{background:var(--c-primary-light);border:1px solid var(--c-primary-mid)}
+.p-saudavel{background:var(--c-green-light);border:1px solid var(--c-green)}
+.p-icon{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.p-critico .p-icon{background:var(--c-magenta);color:#fff}
+.p-elevado .p-icon{background:var(--c-orange);color:#fff}
+.p-moderado .p-icon{background:var(--c-primary);color:#fff}
+.p-saudavel .p-icon{background:var(--c-green);color:#fff}
+.p-txt{font-size:13px;font-weight:600;color:var(--c-text)}
+.p-sub{font-size:11px;color:var(--c-text-mid);margin-top:2px}
+
+.divider{border:none;border-top:1px solid var(--c-gray);margin:14px 0}
+.slbl{font-size:11px;font-weight:600;color:var(--c-text-mid);margin-bottom:8px;text-transform:uppercase;letter-spacing:.05em}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.tag{padding:4px 10px;border-radius:var(--r-md);font-size:11px;font-weight:500}
+.t-r{background:var(--c-magenta-light);color:var(--c-magenta)}
+.t-o{background:var(--c-green-light);color:#2d7a62}
+.t-n{background:var(--c-orange-light);color:#8a5a00}
+
+.ai-box{background:var(--c-bg);border-radius:var(--r-md);padding:14px;margin-bottom:14px;border:1px solid var(--c-gray)}
+.ai-lbl{font-size:10px;color:var(--c-text-light);margin-bottom:6px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.ai-txt{font-size:13px;color:var(--c-text);line-height:1.65}
+
+.actrow{display:flex;flex-direction:column;gap:7px}
+.actbtn{padding:10px 12px;border-radius:var(--r-md);border:1px solid var(--c-gray);font-size:12px;cursor:pointer;background:var(--c-white);color:var(--c-text);text-align:left;transition:all .15s;font-weight:500}
+.actbtn:hover{background:var(--c-primary-light);border-color:var(--c-primary);color:var(--c-primary)}
+</style>
+</head>
+<body>
+<div class="screen">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-txt">cortex</div>
+      <div class="logo-sub">customer health · interno</div>
+    </div>
+    <div class="nav">
+      <div class="nav-sec">Visão geral</div>
+      <div class="nav-item"><div class="nav-icon"></div>&nbsp; Dashboard</div>
+      <div class="nav-item"><div class="nav-icon"></div>&nbsp; Todas as contas</div>
+      <div class="nav-sec">Análise</div>
+      <div class="nav-item active"><div class="nav-icon"></div>&nbsp; Diagnóstico de churn</div>
+      <div class="nav-item"><div class="nav-icon"></div>&nbsp; Histórico</div>
+      <div class="nav-item"><div class="nav-icon"></div>&nbsp; Relatórios</div>
+      <div class="nav-sec">Configurações</div>
+      <div class="nav-item"><div class="nav-icon"></div>&nbsp; Pesos e critérios</div>
+    </div>
+    <div class="sidebar-footer">
+      <div class="avatar-row">
+        <div class="avatar">PO</div>
+        <div>
+          <div class="avatar-name">Isabella B.</div>
+          <div class="avatar-role">Product Owner</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+    <div class="topbar">
+      <div class="topbar-title">Diagnóstico de risco de churn</div>
+      <span class="topbar-badge">Beta</span>
+      <button class="topbar-btn">Ver histórico</button>
+    </div>
+
+    <div class="content">
+
+      <!-- FORM -->
+      <div class="form-col">
+        <div class="col-title">Dados da conta</div>
+
+        <div class="card">
+          <div class="clabel">Identificação</div>
+          <div class="frow">
+            <div class="fg"><label>Empresa</label><input id="f-empresa" type="text" placeholder="Nome da conta"/></div>
+            <div class="fg"><label>Responsável</label><input id="f-resp" type="text" placeholder="Seu nome"/></div>
+          </div>
+          <div class="frow">
+            <div class="fg">
+              <label>Tempo de contrato</label>
+              <select id="f-tempo">
+                <option value="">Selecione</option>
+                <option value="novo">Menos de 3 meses</option>
+                <option value="medio">3 a 12 meses</option>
+                <option value="maduro">Mais de 12 meses</option>
+              </select>
+            </div>
+            <div class="fg">
+              <label>Contrato vence em 90 dias?</label>
+              <select id="f-vence">
+                <option value="">Selecione</option>
+                <option value="sim">Sim</option>
+                <option value="nao">Não</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="clabel">MRR da conta</div>
+          <div class="mrr-row">
+            <div class="mrr-btn on" onclick="setMRR(this,'small')">
+              <span class="mrr-label">Small</span>
+              <span class="mrr-range">até R$15k</span>
+            </div>
+            <div class="mrr-btn" onclick="setMRR(this,'mid')">
+              <span class="mrr-label">Mid</span>
+              <span class="mrr-range">R$15k – R$35k</span>
+            </div>
+            <div class="mrr-btn" onclick="setMRR(this,'high')">
+              <span class="mrr-label">High</span>
+              <span class="mrr-range">acima de R$35k</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="clabel">Dados do sistema · Pendo / Vitally</div>
+          <div class="frow">
+            <div class="fg">
+              <label>Acessos nos últimos 30 dias</label>
+              <select id="f-acesso">
+                <option value="">Selecione</option>
+                <option value="alto">Acima da média histórica</option>
+                <option value="medio">Na média histórica</option>
+                <option value="baixo">Abaixo da média histórica</option>
+                <option value="zero">Sem acesso</option>
+              </select>
+              <div class="hint">Fonte: Pendo</div>
+            </div>
+            <div class="fg">
+              <label>NPS mais recente</label>
+              <select id="f-nps">
+                <option value="">Selecione</option>
+                <option value="promotor">Promotor (9–10)</option>
+                <option value="neutro">Neutro (7–8)</option>
+                <option value="detrator">Detrator (0–6)</option>
+                <option value="sem">Não respondeu</option>
+              </select>
+              <div class="hint">Fonte: Vitally</div>
+            </div>
+          </div>
+          <div class="frow">
+            <div class="fg">
+              <label>Tendência do NPS</label>
+              <select id="f-nps-trend">
+                <option value="">Selecione</option>
+                <option value="melhorou">Melhorou</option>
+                <option value="estavel">Estável</option>
+                <option value="piorou">Piorou</option>
+                <option value="sem">Sem histórico</option>
+              </select>
+            </div>
+            <div class="fg">
+              <label>Chamados abertos (últ. 30 dias)</label>
+              <select id="f-chamados">
+                <option value="">Selecione</option>
+                <option value="alto">Muitos (acima do normal)</option>
+                <option value="medio">Normal</option>
+                <option value="baixo">Poucos ou nenhum</option>
+              </select>
+              <div class="hint">Fonte: Zendesk / Jira</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="clabel">Caso de uso e entrega de valor</div>
+          <div id="qzone1"></div>
+        </div>
+
+        <div class="card">
+          <div class="clabel">Adoção na plataforma</div>
+          <div id="qzone2"></div>
+        </div>
+
+        <div class="card">
+          <div class="clabel">Relacionamento e risco contratual</div>
+          <div id="qzone3"></div>
+        </div>
+
+        <div class="ctx-card">
+          <div class="ctx-header">
+            <div class="ctx-title">Observações do PO</div>
+            <span class="ctx-badge">opcional</span>
+          </div>
+          <div class="ctx-desc">Percebeu algo que os campos acima não capturam? Comportamentos recentes, conversas, sinais de alerta — qualquer contexto que enriqueça o diagnóstico.</div>
+          <textarea class="ctx-ta" id="f-contexto" placeholder="Ex: Na última call o cliente mencionou que está avaliando um concorrente. O tom foi bem diferente do habitual..." maxlength="1000" oninput="updateCounter()"></textarea>
+          <div class="ctx-counter"><span id="char-count">0</span> / 1000</div>
+          <div class="ctx-ind" id="ctx-ind"><div class="ctx-dot"></div>Contexto incluído na análise</div>
+        </div>
+
+        <button class="go" onclick="gerar()">Gerar diagnóstico ↗</button>
+      </div>
+
+      <!-- RESULT -->
+      <div class="result-col">
+        <div class="col-title">Resultado</div>
+
+        <div id="empty-state" class="empty">
+          <div class="empty-icon"></div>
+          <div class="empty-txt">Preencha o formulário ao lado<br>e clique em gerar diagnóstico</div>
+        </div>
+
+        <div id="result-panel" style="display:none">
+          <div class="rcard">
+            <div class="rheader">
+              <div>
+                <div class="rscore" id="r-score">—</div>
+                <div class="rscorelab">health score / 100</div>
+              </div>
+              <span class="rbadge" id="r-badge"></span>
+            </div>
+            <div class="prog"><div class="prog-f" id="r-bar" style="width:0%"></div></div>
+          </div>
+
+          <div id="r-priority" class="priority-card p-moderado">
+            <div class="p-icon" id="p-icon">!</div>
+            <div>
+              <div class="p-txt" id="p-txt">—</div>
+              <div class="p-sub" id="p-sub">—</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+          <div class="slbl">Fatores identificados</div>
+          <div class="tags" id="r-tags"></div>
+
+          <div class="divider"></div>
+          <div class="slbl">Análise gerada por IA</div>
+          <div class="ai-box">
+            <div class="ai-lbl">Diagnóstico automático</div>
+            <div class="ai-txt" id="r-ai" style="color:#9a8fa0;font-style:italic">Aguardando análise...</div>
+          </div>
+
+          <div class="slbl">Próximos passos</div>
+          <div class="actrow">
+            <button class="actbtn" onclick="askClaude('Com base no diagnóstico gerado para essa conta Cortex, quais ações concretas o PO deve tomar nos próximos 7 dias para reter esse cliente?')">Plano de ação 7 dias ↗</button>
+            <button class="actbtn" onclick="askClaude('Crie um roteiro de conversa para o PO usar na próxima call com esse cliente em risco de churn da plataforma Cortex')">Roteiro de call ↗</button>
+            <button class="actbtn" onclick="askClaude('Crie um e-mail de resgate para esse cliente com base no diagnóstico gerado')">Rascunhar e-mail de resgate ↗</button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+const Q1=[
+  {id:'caso_uso',t:'O cliente tem um caso de uso definido para a plataforma?',hint:'Existe um objetivo claro de Go-to-Market que a Cortex está ajudando a resolver?',opts:['Sim, bem definido','Em construção','Não tem'],vals:['pos','neu','neg'],peso:[15,7,0]},
+  {id:'resultado',t:'Esse caso de uso já gerou alguma decisão ou ação concreta com base nos dados da Cortex?',hint:'',opts:['Sim, gerou resultado','Ainda não','Desconhecido'],vals:['pos','neu','neg'],peso:[15,7,0]},
+  {id:'qualidade',t:'Os dados e insights que o cliente busca estão disponíveis e com qualidade?',hint:'',opts:['Sempre','Às vezes','Frequentemente não'],vals:['pos','neu','neg'],peso:[10,5,0]},
+  {id:'gap',t:'O cliente já reportou gaps, inconsistências ou dados que não fazem sentido?',hint:'',opts:['Não','Uma vez','Recorrente'],vals:['pos','neu','neg'],peso:[10,5,0]},
+  {id:'autonomia',t:'O cliente consegue interpretar os insights e transformá-los em ação sem depender de suporte?',hint:'',opts:['Sim, autonomamente','Precisa de apoio','Não consegue'],vals:['pos','neu','neg'],peso:[10,5,0]},
+];
+const Q2=[
+  {id:'perfil_acesso',t:'Perfil de quem acessa a plataforma',hint:'Só analistas operacionais ou também gestores e decisores?',opts:['Decisores + analistas','Só analistas','Ninguém ativo'],vals:['pos','neu','neg'],peso:[10,5,0]},
+  {id:'modulos',t:'Variedade de módulos acessados',hint:'O cliente explora a plataforma ou usa só uma funcionalidade?',opts:['Usa amplo','Usa parcial','Só um módulo'],vals:['pos','neu','neg'],peso:[8,4,0]},
+];
+const Q3=[
+  {id:'champion',t:'Existe um champion que conecta a Cortex às decisões estratégicas do cliente?',hint:'Alguém que defende e promove o uso internamente',opts:['Sim, ativo','Incerto','Não / saiu'],vals:['pos','neu','neg'],peso:[12,6,0]},
+  {id:'mudanca',t:'Houve mudança recente no time do cliente?',hint:'Troca de gestor, reestruturação, corte de equipe',opts:['Não','Incerto','Sim'],vals:['pos','neu','neg'],peso:[8,4,0]},
+  {id:'negociacao',t:'Houve pedido de cancelamento ou negociação de desconto?',hint:'',opts:['Não','Pediu desconto','Pediu cancelamento'],vals:['pos','neu','neg'],peso:[10,5,0]},
+];
+
+let mrr='small', res={};
+
+function setMRR(el,v){
+  document.querySelectorAll('.mrr-btn').forEach(b=>b.classList.remove('on'));
+  el.classList.add('on'); mrr=v;
+}
+function mkQ(arr,zone){
+  const c=document.getElementById(zone); c.innerHTML='';
+  arr.forEach(q=>{
+    const d=document.createElement('div'); d.className='qblock';
+    let h=`<div class="ql">${q.t}</div>`;
+    if(q.hint) h+=`<div class="qh">${q.hint}</div>`;
+    h+=`<div class="opts">`;
+    q.opts.forEach((o,i)=>{ h+=`<div class="opt" data-q="${q.id}" onclick="pick(this,'${q.id}',${i})">${o}</div>`; });
+    h+=`</div>`; d.innerHTML=h; c.appendChild(d);
+  });
+}
+function renderQ(){ mkQ(Q1,'qzone1'); mkQ(Q2,'qzone2'); mkQ(Q3,'qzone3'); }
+function pick(el,qid,idx){
+  document.querySelectorAll(`[data-q="${qid}"]`).forEach(b=>b.className='opt');
+  const allQ=[...Q1,...Q2,...Q3];
+  const q=allQ.find(x=>x.id===qid);
+  el.classList.add('s-'+q.vals[idx]);
+  res[qid]={val:q.vals[idx],peso:q.peso[idx],label:q.opts[idx],q:q.t};
+}
+function updateCounter(){
+  const v=document.getElementById('f-contexto').value.length;
+  document.getElementById('char-count').textContent=v;
+  document.getElementById('ctx-ind').style.display=v>0?'flex':'none';
+}
+function calcScore(){
+  const allQ=[...Q1,...Q2,...Q3];
+  let tot=0,max=0;
+  allQ.forEach(q=>{ max+=q.peso[0]; const r=res[q.id]; tot+=r?r.peso:Math.round(q.peso[0]*0.5); });
+  const sys=[
+    {id:'acesso',v:{alto:10,medio:7,baixo:3,zero:0},d:5},
+    {id:'nps',v:{promotor:10,neutro:6,detrator:0,sem:4},d:5},
+    {id:'nps-trend',v:{melhorou:8,estavel:5,piorou:0,sem:4},d:4},
+    {id:'chamados',v:{alto:0,medio:7,baixo:10},d:6},
+    {id:'vence',v:{sim:0,nao:8},d:7},
+    {id:'tempo',v:{novo:5,medio:7,maduro:8},d:6},
+  ];
+  let st=0,sm=0;
+  sys.forEach(q=>{ sm+=10; const v=document.getElementById('f-'+q.id)?.value; st+=v&&q.v[v]!==undefined?q.v[v]:q.d; });
+  return Math.round(((tot+st)/(max+sm))*100);
+}
+function getPriority(score,mrr){
+  if(score>=70) return {cls:'p-saudavel',icon:'OK',txt:'Cliente saudável',sub:'Manter acompanhamento regular'};
+  if(score<40&&mrr==='high') return {cls:'p-critico',icon:'!!',txt:'Alerta crítico',sub:'MRR alto + risco elevado — escalar agora'};
+  if(score>=40&&mrr==='high') return {cls:'p-critico',icon:'!!',txt:'Alerta crítico',sub:'MRR alto + zona de atenção — ação imediata'};
+  if(score<40&&mrr==='mid') return {cls:'p-elevado',icon:'!',txt:'Atenção elevada',sub:'Risco real — priorizar esta semana'};
+  if(score>=40&&mrr==='mid') return {cls:'p-elevado',icon:'!',txt:'Atenção elevada',sub:'MRR médio em zona de atenção — monitorar'};
+  if(score<40) return {cls:'p-moderado',icon:'~',txt:'Risco moderado',sub:'Acompanhar — fila padrão de retenção'};
+  return {cls:'p-moderado',icon:'~',txt:'Zona de atenção',sub:'Monitorar evolução nos próximos 30 dias'};
+}
+
+let lastContext='';
+
+async function gerar(){
+  const empresa=document.getElementById('f-empresa').value||'o cliente';
+  const contexto=document.getElementById('f-contexto').value.trim();
+  const score=calcScore();
+  let status,bc,col;
+  if(score>=70){status='Cliente saudável';bc='b-ok';col='#71BDA3';}
+  else if(score>=40){status='Zona de atenção';bc='b-at';col='#FEA931';}
+  else{status='Risco de churn';bc='b-ch';col='#801245';}
+
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('result-panel').style.display='block';
+  document.getElementById('r-score').textContent=score;
+  document.getElementById('r-bar').style.cssText=`width:${score}%;background:${col}`;
+  const badge=document.getElementById('r-badge'); badge.textContent=status; badge.className='rbadge '+bc;
+
+  const pr=getPriority(score,mrr);
+  const pc=document.getElementById('r-priority'); pc.className='priority-card '+pr.cls;
+  document.getElementById('p-icon').textContent=pr.icon;
+  document.getElementById('p-txt').textContent=pr.txt;
+  document.getElementById('p-sub').textContent=pr.sub;
+
+  const tags=document.getElementById('r-tags'); tags.innerHTML='';
+  const allQ=[...Q1,...Q2,...Q3];
+  allQ.forEach(q=>{
+    const r=res[q.id]; if(!r) return;
+    const cls=r.val==='pos'?'t-o':r.val==='neg'?'t-r':'t-n';
+    const icon=r.val==='pos'?'+ ':r.val==='neg'?'- ':'~ ';
+    const sp=document.createElement('span'); sp.className='tag '+cls;
+    sp.textContent=icon+q.t.split('?')[0].split('(')[0].trim().substring(0,36);
+    tags.appendChild(sp);
+  });
+
+  document.getElementById('r-ai').style.cssText='color:#9a8fa0;font-style:italic';
+  document.getElementById('r-ai').textContent='Gerando análise...';
+  document.getElementById('result-panel').scrollIntoView({behavior:'smooth',block:'start'});
+
+  const tempo=document.getElementById('f-tempo').value||'não informado';
+  const vence=document.getElementById('f-vence').value==='sim'?'Sim':'Não';
+  const acesso=document.getElementById('f-acesso').value||'não informado';
+  const nps=document.getElementById('f-nps').value||'não informado';
+  const npsTrend=document.getElementById('f-nps-trend').value||'não informado';
+  const chamados=document.getElementById('f-chamados').value||'não informado';
+  const mrrLabel={small:'Small (até R$15k)',mid:'Mid (R$15k–R$35k)',high:'High (acima de R$35k)'};
+  const det=allQ.map(q=>{ const r=res[q.id]; return`- ${q.t}: ${r?r.label:'não respondido'}`; }).join('\n');
+  const ctxBloco=contexto?`\n\nObservações do PO (priorize na análise):\n"${contexto}"`:'';
+
+  lastContext=`Empresa: ${empresa}\nMRR: ${mrrLabel[mrr]}\nTempo de contrato: ${tempo}\nContrato vence em breve: ${vence}\nAcessos (Pendo): ${acesso}\nNPS (Vitally): ${nps}\nTendência NPS: ${npsTrend}\nChamados: ${chamados}\nHealth score: ${score}/100\nStatus: ${status}\nPrioridade: ${pr.txt}\n\nIndicadores:\n${det}${ctxBloco}`;
+
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1000,
+        system:'Você é especialista em Customer Success para plataformas de dados B2B. A Cortex é uma plataforma brasileira de Inteligência Aumentada para Go-to-Market. Responda em português, sem markdown, sem asteriscos, máximo 4 frases diretas e acionáveis. Se houver observações do PO, priorize-as na análise.',
+        messages:[{role:'user',content:lastContext+'\n\nAnalise os principais fatores de risco e indique a ação prioritária do PO para essa conta.'}]
+      })
+    });
+    const d=await r.json();
+    const txt=d.content?.find(b=>b.type==='text')?.text||'Análise indisponível.';
+    document.getElementById('r-ai').style.cssText='color:#241330;font-style:normal';
+    document.getElementById('r-ai').textContent=txt;
+  }catch(e){
+    document.getElementById('r-ai').style.cssText='color:#241330;font-style:normal';
+    document.getElementById('r-ai').textContent='Não foi possível gerar a análise automática. Verifique a conexão.';
+  }
+}
+
+async function askClaude(pergunta){
+  const win=window.open('','_blank');
+  if(!win){ alert('Permita pop-ups para abrir a resposta.'); return; }
+  win.document.write('<html><head><title>Cortex · IA</title><style>body{font-family:-apple-system,BlinkMacSystemFont,Arial,sans-serif;background:#f8f6f9;padding:40px;max-width:720px;margin:0 auto;color:#241330}h2{font-size:18px;font-weight:600;margin-bottom:16px;color:#741E91}p{line-height:1.7;font-size:14px}#loading{color:#9a8fa0;font-style:italic}</style></head><body><h2>'+pergunta+'</h2><p id="loading">Gerando resposta...</p></body></html>');
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        model:'claude-sonnet-4-20250514',
+        max_tokens:1500,
+        system:'Você é especialista em Customer Success para plataformas de dados B2B. A Cortex é uma plataforma brasileira de Inteligência Aumentada para Go-to-Market. Responda em português, de forma prática e acionável, sem markdown, sem asteriscos.',
+        messages:[{role:'user',content:lastContext+'\n\n'+pergunta}]
+      })
+    });
+    const d=await r.json();
+    const txt=d.content?.find(b=>b.type==='text')?.text||'Resposta indisponível.';
+    win.document.getElementById('loading').textContent=txt;
+  }catch(e){
+    win.document.getElementById('loading').textContent='Erro ao gerar resposta.';
+  }
+}
+
+renderQ();
+</script>
+</body>
+</html>
